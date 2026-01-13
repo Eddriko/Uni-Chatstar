@@ -1,0 +1,59 @@
+=== Firebase Security Rules für HS-RM Chat App ===
+Erstellt am: [Datum]
+Autor: [Dein Name]
+
+{
+  "rules": {
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "messages": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      
+      "$messageId": {
+        ".validate": "
+          // Nur Nutzer mit hs-rm.de Email dürfen schreiben
+          auth.token.email.matches(/.*@hs-rm\\.de$/) &&
+          
+          // Neue Nachricht einfügen
+          (newData.exists() && !data.exists() ? 
+            // UID muss mit auth.uid übereinstimmen
+            newData.child('uid').val() === auth.uid &&
+            // Erforderliche Felder
+            newData.hasChildren(['text', 'timestamp', 'uid']) &&
+            newData.child('text').isString() &&
+            newData.child('text').val().length > 0 &&
+            newData.child('text').val().length <= 500 &&
+            newData.child('timestamp').val() === now
+          :
+          // Nachricht aktualisieren/löschen
+          (data.exists() && !newData.exists() ? 
+            // Löschen nur eigene Nachrichten
+            data.child('uid').val() === auth.uid
+          :
+          newData.exists() && data.exists() ?
+            // Aktualisieren nur eigene Nachrichten
+            data.child('uid').val() === auth.uid &&
+            newData.child('uid').val() === auth.uid &&
+            newData.hasChildren(['text', 'timestamp', 'uid']) &&
+            newData.child('text').isString() &&
+            newData.child('text').val().length > 0 &&
+            newData.child('text').val().length <= 500
+          : false))
+        "
+      }
+    }
+  }
+}
+
+=== Erklärungen der Regeln ===
+1. Nur @hs-rm.de Emails dürfen Nachrichten schreiben
+2. Jeder kann Nachrichten lesen (wenn authentifiziert)
+3. Nur eigene Nachrichten können gelöscht werden
+4. UID kann nicht geändert werden (verhindert Identitätsdiebstahl)
+5. Nachrichten müssen Text, Timestamp und UID enthalten
+6. Textlänge ist auf 500 Zeichen limitiert
